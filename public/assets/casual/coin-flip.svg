@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <radialGradient id="cfBg" cx="50%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#92400e"/>
+      <stop offset="55%" stop-color="#1e1b18"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </radialGradient>
+    <linearGradient id="cfGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="45%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#b45309"/>
+    </linearGradient>
+    <linearGradient id="cfSilver" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="50%" stop-color="#94a3b8"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+    <filter id="cfSh" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+  </defs>
+  <rect width="640" height="400" fill="url(#cfBg)"/>
+  <circle cx="220" cy="200" r="108" fill="url(#cfGold)" stroke="#fef9c3" stroke-width="6" filter="url(#cfSh)"/>
+  <circle cx="220" cy="200" r="84" fill="none" stroke="#92400e" stroke-width="3" stroke-dasharray="8 5"/>
+  <text x="220" y="226" text-anchor="middle" font-family="Georgia,serif" font-size="82" font-weight="900" fill="#78350f">H</text>
+  <circle cx="420" cy="200" r="108" fill="url(#cfSilver)" stroke="#e2e8f0" stroke-width="6" filter="url(#cfSh)"/>
+  <circle cx="420" cy="200" r="84" fill="none" stroke="#334155" stroke-width="3" stroke-dasharray="8 5"/>
+  <text x="420" y="226" text-anchor="middle" font-family="Georgia,serif" font-size="82" font-weight="900" fill="#0f172a">T</text>
+</svg>

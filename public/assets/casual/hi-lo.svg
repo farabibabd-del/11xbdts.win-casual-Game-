@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <radialGradient id="hlBg" cx="50%" cy="42%" r="75%">
+      <stop offset="0%" stop-color="#065f46"/>
+      <stop offset="65%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+    <filter id="hlSh" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#000000" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+  <rect width="640" height="400" fill="url(#hlBg)"/>
+  <g transform="translate(128,108) rotate(-11)" filter="url(#hlSh)">
+    <rect width="136" height="194" rx="16" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+    <text x="18" y="46" font-size="38" font-weight="900" fill="#0f172a" font-family="Georgia,serif">K</text>
+    <text x="68" y="132" text-anchor="middle" font-size="64" fill="#0f172a">♠</text>
+  </g>
+  <g transform="translate(252,86)" filter="url(#hlSh)">
+    <rect width="136" height="194" rx="16" fill="#fffbeb" stroke="#facc15" stroke-width="4"/>
+    <text x="18" y="46" font-size="38" font-weight="900" fill="#dc2626" font-family="Georgia,serif">A</text>
+    <text x="68" y="132" text-anchor="middle" font-size="64" fill="#dc2626">♥</text>
+  </g>
+  <g transform="translate(376,108) rotate(11)" filter="url(#hlSh)">
+    <rect width="136" height="194" rx="16" fill="#1e293b" stroke="#38bdf8" stroke-width="3.5"/>
+    <rect x="12" y="12" width="112" height="170" rx="10" fill="none" stroke="#38bdf8" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="68" y="124" text-anchor="middle" font-size="64" font-weight="900" fill="#facc15" font-family="system-ui,sans-serif">?</text>
+  </g>
+  <path d="M62 214 L88 180 L114 214 Z" fill="#22c55e"/>
+  <path d="M526 196 L552 230 L578 196 Z" fill="#ef4444"/>
+</svg>

@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Field & Key Helpers ----
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWalletKey(key) {
+      return key is string && key.size() >= 2 && key.size() <= 64 && key.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function isValidDomainKey(key) {
+      return key is string && key.size() >= 3 && key.size() <= 128 && key.matches('^[a-zA-Z0-9_.\\-]+$');
+    }
+
+    function isBoundedQuery() {
+      return request.query.limit != null && request.query.limit >= 1 && request.query.limit <= 500;
+    }
+
+    function isSafeIsoDate(val) {
+      return val is string && val.size() >= 8 && val.size() <= 64;
+    }
+
+    function isValidUsername(val) {
+      return val is string && val.size() >= 2 && val.size() <= 50;
+    }
+
+    // ---- Entity Validators ----
+    function isValidDeposit(data, depositId) {
+      return data.keys().hasAll(['id', 'username', 'amount', 'paymentMethod', 'senderNumber', 'status', 'date'])
+        && data.keys().hasOnly(['id', 'username', 'gamingId', 'referralCode', 'amount', 'paymentMethod', 'senderNumber', 'transactionId', 'status', 'date', 'screenshot'])
+        && data.id == depositId
+        && isValidUsername(data.username)
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 64
+        && data.senderNumber is string && data.senderNumber.size() >= 3 && data.senderNumber.size() <= 64
+        && data.status == 'Pending'
+        && isSafeIsoDate(data.date)
+        && (!('gamingId' in data) || (data.gamingId is string && data.gamingId.size() <= 64))
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 64))
+        && (!('transactionId' in data) || (data.transactionId is string && data.transactionId.size() <= 80))
+        && (!('screenshot' in data) || (data.screenshot is string && data.screenshot.size() <= 200000));
+    }
+
+    function isValidWithdrawal(data, withdrawalId) {
+      return data.keys().hasAll(['id', 'username', 'amount', 'paymentMethod', 'receivingNumber', 'status', 'date'])
+        && data.keys().hasOnly(['id', 'username', 'gamingId', 'referralCode', 'amount', 'paymentMethod', 'receivingNumber', 'status', 'date', 'note'])
+        && data.id == withdrawalId
+        && isValidUsername(data.username)
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 64
+        && data.receivingNumber is string && data.receivingNumber.size() >= 3 && data.receivingNumber.size() <= 64
+        && data.status == 'Pending'
+        && isSafeIsoDate(data.date)
+        && (!('gamingId' in data) || (data.gamingId is string && data.gamingId.size() <= 64))
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 64))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300));
+    }
+
+    function isValidRegistration(data, regId) {
+      return data.keys().hasAll(['id', 'username', 'mobile', 'status', 'date'])
+        && data.keys().hasOnly(['id', 'username', 'usernameLower', 'password', 'passwordHash', 'passwordSalt', 'mobile', 'referralCode', 'status', 'date'])
+        && data.id == regId
+        && isValidUsername(data.username)
+        && (!('usernameLower' in data) || (isValidUsername(data.usernameLower) && data.usernameLower == data.username.lower()))
+        && (!('password' in data) || (data.password is string && data.password.size() <= 128))
+        && (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128))
+        && (!('passwordSalt' in data) || (data.passwordSalt is string && data.passwordSalt.size() >= 8 && data.passwordSalt.size() <= 128))
+        && (('passwordHash' in data && 'passwordSalt' in data) || 'password' in data)
+        && data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 32
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 64))
+        && data.status == 'Pending'
+        && isSafeIsoDate(data.date);
+    }
+
+    function isValidVerifiedUser(data, userId) {
+      return data.keys().hasAll(['id', 'username', 'usernameLower', 'createdAt'])
+        && data.keys().hasOnly(['id', 'username', 'usernameLower', 'password', 'passwordHash', 'passwordSalt', 'note', 'createdAt'])
+        && data.id == userId
+        && isValidUsername(data.username)
+        && isValidUsername(data.usernameLower)
+        && data.usernameLower == data.username.lower()
+        && (!('password' in data) || (data.password is string && data.password.size() <= 128))
+        && (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128))
+        && (!('passwordSalt' in data) || (data.passwordSalt is string && data.passwordSalt.size() >= 8 && data.passwordSalt.size() <= 128))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+        && isSafeIsoDate(data.createdAt);
+    }
+
+    function isValidDomainDatabase(data) {
+      return data.keys().hasAll(['domain', 'mode', 'updatedAt'])
+        && data.keys().hasOnly(['domain', 'mode', 'label', 'config', 'updatedAt'])
+        && data.domain is string && data.domain.size() >= 1 && data.domain.size() <= 150
+        && data.mode in ['default', 'custom']
+        && isSafeIsoDate(data.updatedAt)
+        && (!('label' in data) || (data.label is string && data.label.size() <= 100))
+        && (
+          data.mode == 'default' ||
+          (
+            'config' in data
+            && data.config is map
+            && data.config.keys().hasAll(['apiKey', 'authDomain', 'projectId', 'appId'])
+            && data.config.keys().hasOnly(['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId', 'measurementId', 'firestoreDatabaseId'])
+            && data.config.apiKey is string && data.config.apiKey.size() >= 10 && data.config.apiKey.size() <= 200
+            && data.config.authDomain is string && data.config.authDomain.size() >= 4 && data.config.authDomain.size() <= 200
+            && data.config.projectId is string && data.config.projectId.size() >= 3 && data.config.projectId.size() <= 120
+            && data.config.appId is string && data.config.appId.size() >= 8 && data.config.appId.size() <= 200
+            && (!('storageBucket' in data.config) || (data.config.storageBucket is string && data.config.storageBucket.size() <= 200))
+            && (!('messagingSenderId' in data.config) || (data.config.messagingSenderId is string && data.config.messagingSenderId.size() <= 80))
+            && (!('measurementId' in data.config) || (data.config.measurementId is string && data.config.measurementId.size() <= 80))
+            && (!('firestoreDatabaseId' in data.config) || (data.config.firestoreDatabaseId is string && data.config.firestoreDatabaseId.size() <= 150))
+          )
+        );
+    }
+
+    function isValidPlayerWallet(data, key) {
+      return data.keys().hasAll(['username', 'usernameLower', 'balance', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'usernameLower', 'balance', 'totalDeposited', 'totalWithdrawn', 'totalWagered', 'totalWon', 'updatedAt'])
+        && isValidUsername(data.username)
+        && isValidUsername(data.usernameLower)
+        && data.usernameLower == key
+        && data.balance is number && data.balance >= 0 && data.balance <= 1000000000
+        && isSafeIsoDate(data.updatedAt)
+        && (!('totalDeposited' in data) || (data.totalDeposited is number && data.totalDeposited >= 0 && data.totalDeposited <= 10000000000))
+        && (!('totalWithdrawn' in data) || (data.totalWithdrawn is number && data.totalWithdrawn >= 0 && data.totalWithdrawn <= 10000000000))
+        && (!('totalWagered' in data) || (data.totalWagered is number && data.totalWagered >= 0 && data.totalWagered <= 10000000000))
+        && (!('totalWon' in data) || (data.totalWon is number && data.totalWon >= 0 && data.totalWon <= 10000000000));
+    }
+
+    function isValidGameRound(data, roundId) {
+      return data.keys().hasAll(['id', 'usernameLower', 'gameId', 'mode', 'betAmount', 'payout', 'outcome', 'createdAt'])
+        && data.keys().hasOnly(['id', 'usernameLower', 'username', 'gameId', 'gameName', 'engineType', 'mode', 'betAmount', 'payout', 'multiplier', 'outcome', 'summary', 'createdAt'])
+        && data.id == roundId
+        && isValidUsername(data.usernameLower)
+        && (!('username' in data) || isValidUsername(data.username))
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 64
+        && (!('gameName' in data) || (data.gameName is string && data.gameName.size() <= 80))
+        && (!('engineType' in data) || (data.engineType is string && data.engineType.size() <= 40))
+        && data.mode in ['real', 'demo']
+        && data.betAmount is number && data.betAmount > 0 && data.betAmount <= 1000000
+        && data.payout is number && data.payout >= 0 && data.payout <= 1000000000
+        && (!('multiplier' in data) || (data.multiplier is number && data.multiplier >= 0 && data.multiplier <= 10000))
+        && data.outcome in ['win', 'loss', 'push']
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 240))
+        && isSafeIsoDate(data.createdAt);
+    }
+
+    function isValidWalletAdjustment(data, adjId) {
+      return data.keys().hasAll(['id', 'username', 'usernameLower', 'type', 'amount', 'previousBalance', 'newBalance', 'createdAt'])
+        && data.keys().hasOnly(['id', 'username', 'usernameLower', 'type', 'amount', 'previousBalance', 'newBalance', 'note', 'createdAt'])
+        && data.id == adjId
+        && isValidUsername(data.username)
+        && isValidUsername(data.usernameLower)
+        && data.type in ['credit', 'debit']
+        && data.amount is number && data.amount > 0 && data.amount <= 100000000
+        && data.previousBalance is number && data.previousBalance >= 0
+        && data.newBalance is number && data.newBalance >= 0
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+        && isSafeIsoDate(data.createdAt);
+    }
+
+    function isValidAdminAuth(data) {
+      return data.keys().hasAll(['username', 'usernameLower', 'salt', 'passwordHash', 'updatedAt'])
+        && data.keys().hasOnly(['username', 'usernameLower', 'salt', 'passwordHash', 'updatedAt'])
+        && isValidUsername(data.username)
+        && isValidUsername(data.usernameLower)
+        && data.usernameLower == data.username.lower()
+        && data.salt is string && data.salt.size() >= 8 && data.salt.size() <= 128
+        && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 128
+        && isSafeIsoDate(data.updatedAt);
+    }
+
+    function isValidPaymentSettings(data) {
+      return data.keys().hasAll(['paymentMethod', 'paymentNumber', 'accountType', 'minimumDeposit', 'maximumDeposit'])
+        && data.size() <= 80
+        && data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 64
+        && data.paymentNumber is string && data.paymentNumber.size() >= 1 && data.paymentNumber.size() <= 100
+        && data.accountType is string && data.accountType.size() >= 1 && data.accountType.size() <= 64
+        && data.minimumDeposit is number && data.minimumDeposit >= 0 && data.minimumDeposit <= 10000000
+        && data.maximumDeposit is number && data.maximumDeposit >= data.minimumDeposit && data.maximumDeposit <= 100000000;
+    }
+
+    function isValidTutorialsDoc(data) {
+      return data.keys().hasOnly(['videos', 'updatedAt'])
+        && (!('videos' in data) || (data.videos is list && data.videos.size() <= 500))
+        && (!('updatedAt' in data) || isSafeIsoDate(data.updatedAt));
+    }
+
+    function isValidGamesDoc(data) {
+      return data.keys().hasOnly(['items', 'catalogVersion', 'updatedAt'])
+        && (!('items' in data) || (data.items is list && data.items.size() <= 500))
+        && (!('catalogVersion' in data) || (data.catalogVersion is string && data.catalogVersion.size() <= 64))
+        && (!('updatedAt' in data) || isSafeIsoDate(data.updatedAt));
+    }
+
+    function isValidReferralCodesDoc(data) {
+      return data.keys().hasAll(['codes', 'updatedAt'])
+        && data.keys().hasOnly(['codes', 'updatedAt'])
+        && data.codes is list && data.codes.size() <= 5000
+        && isSafeIsoDate(data.updatedAt);
+    }
+
+    // ---- Collection Rules ----
+    match /deposits/{depositId} {
+      allow get: if isValidId(depositId);
+      allow list: if isBoundedQuery();
+      allow create: if isValidId(depositId) && isValidDeposit(request.resource.data, depositId);
+      allow update: if isValidId(depositId)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+                    && request.resource.data.status in ['Pending', 'Processing', 'Verified', 'Completed', 'Rejected'];
+      allow delete: if isValidId(depositId);
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId);
+      allow list: if isBoundedQuery();
+      allow create: if isValidId(withdrawalId) && isValidWithdrawal(request.resource.data, withdrawalId);
+      allow update: if isValidId(withdrawalId)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'note'])
+                    && request.resource.data.status in ['Pending', 'Processing', 'Verified', 'Completed', 'Rejected']
+                    && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300));
+      allow delete: if isValidId(withdrawalId);
+    }
+
+    match /registrations/{registrationId} {
+      allow get: if isValidId(registrationId);
+      allow list: if request.query.limit == null || request.query.limit <= 500;
+      allow create: if isValidId(registrationId) && isValidRegistration(request.resource.data, registrationId);
+      allow update: if isValidId(registrationId)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+                    && request.resource.data.status in ['Pending', 'Approved', 'Rejected'];
+      allow delete: if isValidId(registrationId);
+    }
+
+    match /verified_users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if isBoundedQuery();
+      allow create: if isValidId(userId) && isValidVerifiedUser(request.resource.data, userId);
+      allow update: if isValidId(userId)
+                    && isValidVerifiedUser(request.resource.data, userId)
+                    && request.resource.data.id == resource.data.id;
+      allow delete: if isValidId(userId);
+    }
+
+    match /referral_codes/{codeId} {
+      allow get: if isValidId(codeId);
+      allow list: if isBoundedQuery();
+      allow create: if isValidId(codeId)
+                    && request.resource.data.keys().hasAll(['id', 'code', 'codeLower', 'isActive', 'createdAt'])
+                    && request.resource.data.keys().hasOnly(['id', 'code', 'codeLower', 'label', 'isActive', 'createdAt'])
+                    && request.resource.data.id == codeId
+                    && request.resource.data.code is string && request.resource.data.code.size() >= 2 && request.resource.data.code.size() <= 50
+                    && request.resource.data.codeLower is string && request.resource.data.codeLower.size() >= 2 && request.resource.data.codeLower.size() <= 50
+                    && request.resource.data.isActive is bool
+                    && (!('label' in request.resource.data) || (request.resource.data.label is string && request.resource.data.label.size() <= 120))
+                    && isSafeIsoDate(request.resource.data.createdAt);
+      allow update: if isValidId(codeId)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isActive', 'label'])
+                    && request.resource.data.isActive is bool;
+      allow delete: if isValidId(codeId);
+    }
+
+    // ---- Explicit Settings Documents (no wildcard /settings/ read/write) ----
+    match /settings/payment {
+      allow get: if request.auth == null || request.auth != null;
+      allow list: if false;
+      allow create, update: if isValidPaymentSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /settings/tutorials {
+      allow get: if request.auth == null || request.auth != null;
+      allow list: if false;
+      allow create, update: if isValidTutorialsDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /settings/games {
+      allow get: if request.auth == null || request.auth != null;
+      allow list: if false;
+      allow create, update: if isValidGamesDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /settings/referral_codes {
+      allow get: if request.auth == null || request.auth != null;
+      allow list: if false;
+      allow create, update: if isValidReferralCodesDoc(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /settings/admin_auth {
+      allow get: if request.auth == null || request.auth != null;
+      allow list: if false;
+      allow create, update: if isValidAdminAuth(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /domain_databases/{domainKey} {
+      allow get: if isValidDomainKey(domainKey);
+      allow list: if false;
+      allow create: if isValidDomainKey(domainKey) && isValidDomainDatabase(request.resource.data);
+      allow update: if isValidDomainKey(domainKey) && isValidDomainDatabase(request.resource.data);
+      allow delete: if isValidDomainKey(domainKey);
+    }
+
+    match /player_wallets/{usernameLower} {
+      allow get: if isValidWalletKey(usernameLower);
+      allow list: if isBoundedQuery();
+      allow create: if isValidWalletKey(usernameLower)
+                    && isValidPlayerWallet(request.resource.data, usernameLower);
+      allow update: if isValidWalletKey(usernameLower)
+                    && isValidPlayerWallet(request.resource.data, usernameLower);
+      allow delete: if isValidWalletKey(usernameLower);
+    }
+
+    match /game_rounds/{roundId} {
+      allow get: if isValidId(roundId);
+      allow list: if isBoundedQuery();
+      allow create: if isValidId(roundId) && isValidGameRound(request.resource.data, roundId);
+      allow update: if false;
+      allow delete: if isValidId(roundId);
+    }
+
+    match /wallet_adjustments/{adjustmentId} {
+      allow get: if isValidId(adjustmentId);
+      allow list: if isBoundedQuery();
+      allow create: if isValidId(adjustmentId) && isValidWalletAdjustment(request.resource.data, adjustmentId);
+      allow update: if false;
+      allow delete: if isValidId(adjustmentId);
+    }
+  }
+}
